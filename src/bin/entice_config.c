@@ -54,7 +54,7 @@ _entice_config_new(void)
     config->tab_zoom = 0.5;
     config->cg_width = 960;
     config->cg_height = 540;
-    config->duration_controls = 10;
+    config->duration_controls = 3; // ENTICE-CTL (antes 10)
     config->order = 0;
     config->automatic_orientation = EINA_TRUE;
     config->best_fit_startup = EINA_TRUE;

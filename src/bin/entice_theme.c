@@ -12,6 +12,7 @@
 #include "entice_image.h"
 #include "entice_win.h"
 #include "entice_theme.h"
+#include "entice_colors.h" // ENTICE-CLR2
 
 /*============================================================================*
  *                                  Local                                     *
@@ -70,7 +71,8 @@ entice_theme_apply(Evas_Object *win, const char *group)
     if (!entice)
         return EINA_FALSE;
 
-    if (elm_layout_file_set(entice->layout, entice_theme_default_get(entice), group))
+    if (elm_layout_file_set(entice->layout, entice_theme_default_get(entice), group) &&
+        entice_colors_layout(entice->layout)) // ENTICE-CLR2
         return EINA_TRUE;
 
     return EINA_FALSE;

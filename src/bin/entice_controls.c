@@ -579,7 +579,8 @@ entice_controls_timer_start(Evas_Object *win)
     }
 
     if ((!entice->controls_timer) && (!entice->controls_over))
-        entice->controls_timer = ecore_timer_add(entice->config->duration_controls,
+    // ENTICE-CTL2: maximo 3 s
+        entice->controls_timer = ecore_timer_add(((entice->config->duration_controls > 3) ? 3 : entice->config->duration_controls),
                                                  _entice_ctrl_hide_cb, win);
 
     /* display controls */

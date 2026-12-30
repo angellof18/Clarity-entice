@@ -42,18 +42,14 @@ collections
 {
   group { name: "entice/core";
     images.image: "bg.png" COMP;
+    images.image: "entice_ring.png" COMP;
+    images.image: "entice_fill.png" COMP;
     parts {
 
       // BACKGROUND
-      part { name: "bg"; mouse_events: 0;
-        scale: 1;
+      part { name: "bg"; type: RECT; mouse_events: 0; // ENTICE-THEME
         description { state: "default" 0.0;
-          fixed: 1 1;
-          image.normal: "bg.png";
-          fill {
-            type: TILE;
-            smooth: 0;
-          }
+          color_class: ":bg";
         }
       }
 
@@ -70,6 +66,16 @@ collections
       }
 
       // WINLIST
+      part { name: "entice.winlist.fill"; mouse_events: 0; // ENTICE-PNL3
+        description { state: "default" 0.0;
+          rel.to: "entice.winlist";
+          image.normal: "entice_fill.png";
+          image.border: 12 12 12 12;
+          image.middle: SOLID;
+          fill.smooth: 1;
+          color_class: "/bg/normal/frame";
+        }
+      }
       part
       {
         name: "entice.winlist";
@@ -81,8 +87,8 @@ collections
           rel.to: "entice.image";
           rel1.relative: 0.0 0.0;
           rel2.relative: 0.0 1.0;
-          rel1.offset: -WINLIST_W 0;
-          rel2.offset: -1 -1;
+          rel1.offset: (-WINLIST_W + 10) 10;
+          rel2.offset: -1 -11;
         }
         description
         {
@@ -91,8 +97,18 @@ collections
           rel.to: "entice.image";
           rel1.relative: 0.0 0.0;
           rel2.relative: 0.0 1.0;
-          rel1.offset: 0 0;
-          rel2.offset: (WINLIST_W - 1) -1;
+          rel1.offset: 10 10;
+          rel2.offset: (WINLIST_W - 1) -11;
+        }
+      }
+      part { name: "entice.winlist.ring"; mouse_events: 0; // ENTICE-RNG2
+        description { state: "default" 0.0;
+          rel.to: "entice.winlist";
+          image.normal: "entice_ring.png";
+          image.border: 12 12 12 12;
+          image.middle: NONE;
+          fill.smooth: 1;
+          color_class: "/fg/normal/frame/separator";
         }
       }
       part
@@ -159,7 +175,7 @@ collections
         signal: "state,winlist,show";
         source: "entice";
         action: STATE_SET "visible" 0.0;
-        transition: ACCELERATE 0.5;
+        transition: ACCELERATE 0.20;
         target: "entice.winlist";
       }
       program {
@@ -178,7 +194,7 @@ collections
         signal: "state,winlist,hide";
         source: "entice";
         action: STATE_SET "default" 0.0;
-        transition: DECELERATE 1.5;
+        transition: DECELERATE 0.25;
         target: "entice.winlist";
       }
       program {
@@ -714,7 +730,7 @@ collections
       }
       program { signal: "state,controls,hide"; source: "entice";
         action: STATE_SET "default" 0.0;
-        transition: DECELERATE 1.5;
+        transition: DECELERATE 0.40;
         target: "fader";
       }
     }

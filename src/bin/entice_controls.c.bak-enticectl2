@@ -1,0 +1,592 @@
+/*
+ * SPDX-FileCopyrightText: Vincent Torri <vincent.torri@gmail.com>
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#include <config.h>
+
+#include <Elementary.h>
+
+#include "entice_private.h"
+#include "entice_config.h"
+#include "entice_image.h"
+#include "entice_settings.h"
+#include "entice_exif.h"
+#include "entice_win.h"
+#include "entice_winlist.h"
+#include "entice_controls.h"
+
+/*============================================================================*
+ *                                  Local                                     *
+ *============================================================================*/
+
+#define CONTROLS(_icon, _action)                                          \
+    o = elm_icon_add(win);                                                \
+    elm_icon_standard_set(o, _icon);                                      \
+    evas_object_show(o);                                                  \
+    entice->_action = o;                                                  \
+                                                                          \
+    o = elm_button_add(win);                                              \
+    elm_object_content_set(o, entice->_action);                           \
+    elm_object_focus_allow_set(o, EINA_FALSE);                            \
+    elm_object_style_set(o, "overlay");                                   \
+    evas_object_show(o);                                                  \
+    elm_object_part_content_set(entice->layout, "entice." #_action, o);   \
+                                                                          \
+    evas_object_smart_callback_add(o, "clicked",                          \
+                                   _entice_ctrl_ ## _action ##_cb, win);  \
+                                                                          \
+    elm_layout_signal_callback_add(entice->layout,                        \
+                                   "image,startfade," #_action, "entice", \
+                                   _entice_ctrl_startfade_cb, win);       \
+                                                                          \
+    elm_layout_signal_callback_add(entice->layout,                        \
+                                   "image,stopfade," #_action, "entice",  \
+                                   _entice_ctrl_stopfade_cb, win)
+
+static void
+_entice_ctrl_smooth_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+    Eina_Bool smooth;
+
+    INF(" * %s", __FUNCTION__);
+
+    entice = evas_object_data_get(win, "entice");
+    smooth = entice_image_smooth_get(entice->image);
+    if (smooth) smooth = EINA_FALSE;
+    else smooth = EINA_TRUE;
+    entice_image_smooth_set(entice->image, smooth);
+}
+
+static void
+_entice_ctrl_zoomout_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    INF(" * %s", __FUNCTION__);
+
+    entice = evas_object_data_get(win, "entice");
+    entice_image_zoom_decrease(entice->image);
+    entice_image_update(entice->image);
+}
+
+static void
+_entice_ctrl_zoomin_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    INF(" * %s", __FUNCTION__);
+
+    entice = evas_object_data_get(win, "entice");
+    entice_image_zoom_increase(entice->image);
+    entice_image_update(entice->image);
+}
+
+static void
+_entice_ctrl_rotleft_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    entice_image_rotate(entice->image, 3);
+}
+
+static void
+_entice_ctrl_rotright_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    entice_image_rotate(entice->image, 1);
+}
+
+static void
+_entice_ctrl_prev_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+    Eina_List *prev;
+
+    entice = evas_object_data_get(win, "entice");
+    prev = eina_list_prev(entice->image_current);
+    if (prev)
+    {
+        entice_image_file_set(entice->image, prev);
+    }
+}
+
+static void
+_entice_ctrl_next_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+    Eina_List *next;
+
+    entice = evas_object_data_get(win, "entice");
+    next = eina_list_next(entice->image_current);
+    if (next)
+    {
+        entice_image_file_set(entice->image, next);
+    }
+}
+
+#define CONTROL_ZOOM_CB(_zm)                                        \
+    static void                                                     \
+    _entice_ctrl_zoom_ ## _zm ## _cb(void *data,                    \
+                                     Evas_Object *obj EINA_UNUSED,  \
+                                     void *event_info EINA_UNUSED)  \
+    {                                                               \
+        Entice *entice;                                             \
+        entice = (Entice *)data;                                    \
+        INF(" * %s", __FUNCTION__);                                 \
+        entice_image_zoom_set(entice->image, _zm);                  \
+        entice_image_update(entice->image);                         \
+        elm_hover_dismiss(entice->hover_zoom);                      \
+    }
+
+CONTROL_ZOOM_CB(2000)
+CONTROL_ZOOM_CB(1500)
+CONTROL_ZOOM_CB(1000)
+CONTROL_ZOOM_CB(500)
+CONTROL_ZOOM_CB(200)
+CONTROL_ZOOM_CB(133)
+CONTROL_ZOOM_CB(100)
+CONTROL_ZOOM_CB(50)
+CONTROL_ZOOM_CB(33)
+
+static void
+_entice_ctrl_zoom_best_fit_cb(void *data, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = data;
+    entice_image_zoom_mode_set(entice->image, ENTICE_ZOOM_MODE_FIT);
+    entice_image_update(entice->image);
+    elm_hover_dismiss(entice->hover_zoom);
+}
+
+static void
+_entice_ctrl_hover_zoomval_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    elm_hover_dismiss(entice->hover_zoom);
+}
+
+static void
+_entice_ctrl_zoomval_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    evas_object_show(entice->hover_zoom);
+}
+
+static void
+_entice_ctrl_stopfade_cb(void *win, Evas_Object *obj EINA_UNUSED, const char *emission EINA_UNUSED, const char *source EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    entice->controls_over = EINA_TRUE;
+
+    if (entice->controls_timer)
+    {
+        ecore_timer_del(entice->controls_timer);
+        entice->controls_timer = NULL;
+    }
+}
+
+static void
+_entice_ctrl_startfade_cb(void *win, Evas_Object *obj EINA_UNUSED, const char *emission EINA_UNUSED, const char *source EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+    entice->controls_over = EINA_FALSE;
+    //entice_controls_timer_start(win);
+}
+
+static Eina_Bool
+_entice_ctrl_hide_cb(void *win)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+
+    entice->controls_timer = NULL;
+
+    /* hide controls */
+    if (entice->controls_shown)
+    {
+        elm_object_signal_emit(entice->layout, "state,controls,hide", "entice");
+        entice->controls_shown = EINA_FALSE;
+        elm_hover_dismiss(entice->hover_zoom);
+        elm_menu_close(entice->menu_menu);
+        if (elm_win_fullscreen_get(win))
+        {
+            evas_object_show(entice->event_blank);
+        }
+    }
+
+    return EINA_FALSE;
+}
+
+static void
+_entice_ctrl_close_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    evas_object_del(win);
+}
+
+static void
+_entice_ctrl_fullscreen_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    entice_win_fullscreen_toggle(win);
+}
+
+static void
+_entice_ctrl_menu_cb(void *win, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+    int x;
+    int y;
+    int h;
+
+    entice = evas_object_data_get(win, "entice");
+    evas_object_geometry_get(entice->menu, &x, &y, NULL, &h);
+    elm_menu_move(entice->menu_menu, x, y + h);
+    if (!evas_object_visible_get(entice->menu_menu))
+        elm_menu_open(entice->menu_menu);
+    else
+        elm_menu_close(entice->menu_menu);
+}
+
+static void
+_entice_ctrl_menu_settings_cb(void *win,
+                              Evas_Object *obj EINA_UNUSED,
+                              void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+
+    entice_settings_init(win);
+
+    if (entice->exif_shown)
+    {
+        elm_object_signal_emit(entice->layout, "state,exif,hide", "entice");
+        entice->exif_shown = EINA_FALSE;
+    }
+
+    if (!entice->settings_shown)
+    {
+        elm_object_signal_emit(entice->layout, "state,settings,show", "entice");
+        entice->settings_shown = EINA_TRUE;
+    }
+
+    elm_menu_close(entice->menu_menu);
+}
+
+static void
+_entice_ctrl_menu_exif_cb(void *win,
+                          Evas_Object *obj EINA_UNUSED,
+                          void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+
+    entice_exif_fill(win);
+
+    if (entice->settings_shown)
+    {
+        elm_object_signal_emit(entice->layout, "state,settings,hide", "entice");
+        entice->settings_shown = EINA_FALSE;
+    }
+
+    if (!entice->exif_shown)
+    {
+        elm_object_signal_emit(entice->layout, "state,exif,show", "entice");
+        entice->exif_shown = EINA_TRUE;
+    }
+
+    elm_menu_close(entice->menu_menu);
+}
+
+static void
+_entice_ctrl_menu_copy_filename_cb(void *win,
+                                   Evas_Object *obj EINA_UNUSED,
+                                   void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice_win_filename_copy(win);
+
+    entice = evas_object_data_get(win, "entice");
+    elm_menu_close(entice->menu_menu);
+}
+
+static void
+_entice_ctrl_menu_copy_file_cb(void *win,
+                               Evas_Object *obj EINA_UNUSED,
+                               void *event_info EINA_UNUSED)
+{
+    Entice *entice;
+
+    entice_win_file_copy(win);
+
+    entice = evas_object_data_get(win, "entice");
+    elm_menu_close(entice->menu_menu);
+}
+
+/* create menu that appears below hamburger menu */
+
+static void
+_entice_ctrl_menu_ctor(Evas_Object *win)
+{
+    Entice *entice;
+    Evas_Object *o;
+
+    entice = evas_object_data_get(win, "entice");
+
+    o = elm_menu_add(win);
+    entice->menu_menu = o;
+
+
+#define MENU_ITEM_ADD(_text, _item)                            \
+    elm_menu_item_add(entice->menu_menu, NULL, NULL, _text,    \
+                      _entice_ctrl_menu_ ## _item ## _cb, win)
+
+    MENU_ITEM_ADD("Settings", settings);
+    MENU_ITEM_ADD("Exif", exif);
+    MENU_ITEM_ADD("Copy filename", copy_filename);
+    MENU_ITEM_ADD("Copy file", copy_file);
+
+#undef MENU_ITEM_ADD
+}
+
+static void
+_entice_winlist_show_cb(void *data, Evas_Object *obj EINA_UNUSED, const char *emission EINA_UNUSED, const char *source EINA_UNUSED)
+{
+   /* Inf *inf = evas_object_data_get(data, "inf"); */
+   /* if (eina_list_count(inf->file_list) <= 1) return; */
+   entice_winlist_show(data);
+}
+
+static void
+_entice_winlist_hide_cb(void *data, Evas_Object *obj EINA_UNUSED, const char *emission EINA_UNUSED, const char *source EINA_UNUSED)
+{
+   /* Inf *inf = evas_object_data_get(data, "inf"); */
+   /* if (eina_list_count(inf->file_list) <= 1) return; */
+   entice_winlist_hide(data);
+}
+
+/*============================================================================*
+ *                                 Global                                     *
+ *============================================================================*/
+
+void
+entice_controls_init(Evas_Object *win)
+{
+    Entice *entice;
+    Evas_Object *o;
+    Evas_Object *table;
+    Evas_Object *list;
+    Entice_Hover_Menu_Item *hmi;
+
+    entice = evas_object_data_get(win, "entice");
+
+    elm_layout_signal_callback_add(entice->layout, "state,winlist,show", "entice",
+                                   _entice_winlist_show_cb, win);
+    elm_layout_signal_callback_add(entice->layout, "state,winlist,hide", "entice",
+                                   _entice_winlist_hide_cb, win);
+
+    // initial invalid zoom so we set up ui zoom representation right
+    entice->zoom = -999;
+
+    CONTROLS("preferences-scale", smooth);
+
+    CONTROLS("zoom-out", zoomout);
+    CONTROLS("zoom-in", zoomin);
+    CONTROLS("object-rotate-left", rotleft);
+    CONTROLS("object-rotate-right", rotright);
+    CONTROLS("go-previous", prev);
+    CONTROLS("go-next", next);
+
+    /* zoom button */
+
+    o = elm_table_add(win);
+    evas_object_show(o);
+    table = o;
+
+    o = evas_object_rectangle_add(evas_object_evas_get(win));
+    evas_object_size_hint_weight_set(o, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+    evas_object_size_hint_min_set(o, ELM_SCALE_SIZE(100), 0);
+    elm_table_pack(table, o, 0, 0, 1, 1);
+
+    o = elm_button_add(win);
+    elm_object_style_set(o, "overlay");
+    evas_object_size_hint_weight_set(o, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+    evas_object_size_hint_align_set(o, EVAS_HINT_FILL, EVAS_HINT_FILL);
+    elm_table_pack(table, o, 0, 0, 1, 1);
+    evas_object_show(o);
+    entice->zoomval = o;
+    evas_object_smart_callback_add(entice->zoomval, "clicked",
+                                   _entice_ctrl_zoomval_cb, win);
+
+    elm_object_part_content_set(entice->layout, "entice.zoomval", table);
+
+    o = elm_hover_add(win);
+    elm_hover_parent_set(o, win);
+    elm_hover_target_set(o, entice->zoomval);
+    elm_object_style_set(o, "popout");
+    entice->hover_zoom = o;
+
+    o = elm_button_add(win);
+    elm_object_style_set(o, "overlay");
+    evas_object_smart_callback_add(o, "clicked",
+                                   _entice_ctrl_hover_zoomval_cb, win);
+    evas_object_show(o);
+    elm_object_part_content_set(entice->hover_zoom, "middle", o);
+
+    /* list in a table*/
+    table = elm_table_add(win);
+    evas_object_size_hint_weight_set(table, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+    evas_object_show(table);
+
+    /* rectangle for the size of the list */
+    o = evas_object_rectangle_add(evas_object_evas_get(win));
+    evas_object_size_hint_weight_set(o, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+    evas_object_size_hint_min_set(o, ELM_SCALE_SIZE(100), ELM_SCALE_SIZE(160));
+    elm_table_pack(table, o, 0, 0, 1, 1);
+
+    list = elm_list_add(win);
+    evas_object_size_hint_weight_set(list, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+    evas_object_size_hint_align_set(list, EVAS_HINT_FILL, EVAS_HINT_FILL);
+    elm_list_mode_set(list, ELM_LIST_EXPAND);
+
+#define LIST_APPEND(_zm)                                                \
+    hmi = calloc(1, sizeof(*hmi));                                      \
+    if (!hmi) { ERR("Out of memory"); return; }                         \
+    entice->hover_zoom_items =                                          \
+        eina_list_append(entice->hover_zoom_items, hmi);                \
+    hmi->zoom = _zm;                                                    \
+    hmi->item = elm_list_item_append(list, #_zm "%", NULL, NULL,        \
+                                     _entice_ctrl_zoom_ ## _zm ## _cb, entice)
+
+    LIST_APPEND(2000);
+    LIST_APPEND(1500);
+    LIST_APPEND(1000);
+    LIST_APPEND(500);
+    LIST_APPEND(200);
+    LIST_APPEND(133);
+    LIST_APPEND(100);
+    LIST_APPEND(50);
+    LIST_APPEND(33);
+#undef LIST_APPEND
+
+    hmi = calloc(1, sizeof(*hmi));
+    if (!hmi) { ERR("Out of memory"); return; }
+    entice->hover_zoom_items =
+        eina_list_append(entice->hover_zoom_items, hmi);
+    hmi->zoom = 0;
+    hmi->item = elm_list_item_append(list, "Best fit", NULL, NULL,
+                                     _entice_ctrl_zoom_best_fit_cb, entice);
+
+    elm_table_pack(table, list, 0, 0, 1, 1);
+    evas_object_show(list);
+
+    elm_object_part_content_set(entice->hover_zoom, "top", table);
+
+    /* evas_object_event_callback_add(entice->zoomval, EVAS_CALLBACK_MOUSE_UP, */
+    /*                                _entice_ctrl_zoomval_mouse_up_cb, entice->hover_zoom); */
+
+
+    /* System controls */
+
+    CONTROLS("window-close", close);
+    CONTROLS("view-fullscreen", fullscreen);
+    CONTROLS("menu", menu);
+
+    _entice_ctrl_menu_ctor(win);
+
+    /* error icon when no file is found */
+    o = elm_icon_add(win);
+    elm_icon_standard_set(o, "dialog-error");
+    evas_object_show(o);
+    elm_object_part_content_set(entice->layout, "entice.error", o);
+}
+
+void
+entice_controls_update(Evas_Object *win)
+{
+    char buf[16];
+    Entice *entice;
+    Evas_Object *o;
+    Eina_List *l;
+    Entice_Hover_Menu_Item *hmi;
+    int zoom;
+
+    entice = evas_object_data_get(win, "entice");
+    EINA_SAFETY_ON_NULL_RETURN(entice);
+
+    zoom = entice_image_zoom_get(entice->image);
+    snprintf(buf, sizeof(buf), "%d%%", zoom);
+    elm_object_text_set(entice->zoomval, buf);
+    o = elm_object_part_content_get(entice->hover_zoom, "middle");
+    elm_object_text_set(o, buf);
+
+    // zoom 0 == best fit for finding in list
+    if (entice_image_zoom_mode_get(entice->image) == ENTICE_ZOOM_MODE_FIT)
+        zoom = 0;
+    if (entice->zoom == zoom) return;
+    entice->zoom = zoom;
+
+    // select the appropriate list item - if any match
+    EINA_LIST_FOREACH(entice->hover_zoom_items, l, hmi)
+    {
+        if (hmi->zoom == zoom)
+        {
+            if (!elm_list_item_selected_get(hmi->item))
+                elm_list_item_selected_set(hmi->item, EINA_TRUE);
+        }
+        else
+        {
+            if (elm_list_item_selected_get(hmi->item))
+                elm_list_item_selected_set(hmi->item, EINA_FALSE);
+        }
+    }
+}
+
+void
+entice_controls_timer_start(Evas_Object *win)
+{
+    Entice *entice;
+
+    entice = evas_object_data_get(win, "entice");
+
+    if (entice->controls_timer)
+    {
+        ecore_timer_reset(entice->controls_timer);
+        return;
+    }
+
+    if ((entice->controls_timer) && (entice->controls_over))
+    {
+        ecore_timer_del(entice->controls_timer);
+        entice->controls_timer = NULL;
+        return;
+    }
+
+    if ((!entice->controls_timer) && (!entice->controls_over))
+        entice->controls_timer = ecore_timer_add(entice->config->duration_controls,
+                                                 _entice_ctrl_hide_cb, win);
+
+    /* display controls */
+    if (!entice->controls_shown)
+    {
+        evas_object_hide(entice->event_blank);
+        elm_object_signal_emit(entice->layout, "state,controls,show", "entice");
+        entice->controls_shown = EINA_TRUE;
+    }
+}

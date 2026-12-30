@@ -14,6 +14,7 @@
 #include "entice_thumb_common.h"
 #include "entice_win.h"
 #include "entice_winlist.h"
+#include "entice_colors.h" // ENTICE-CLR2
 
 /*============================================================================*
  *                                  Local                                     *
@@ -597,6 +598,7 @@ entice_winlist_show(Evas_Object *win)
         }
 
         elm_object_part_content_set(entice->layout, "entice.winlist", entice->wl_gl);
+        entice_colors_winlist(entice->wl_gl); // ENTICE-CLR2
     }
 
     entice_winlist_current_sync(win);
