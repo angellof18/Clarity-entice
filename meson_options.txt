@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Vincent Torri <vincent.torri@gmail.com>
+# SPDX-License-Identifier: BSD-2-Clause
+
+option('edje-cc',
+  type       : 'string',
+  description: 'A path to a edje_cc. Defaults to system edje_cc'
+)
+
+option('nls',
+  type: 'boolean',
+  value: true,
+  description: 'enable localization: (default=true)'
+)

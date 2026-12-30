@@ -1,0 +1,79 @@
+# Slovak translations for entice package.
+# This file is put in the public domain.
+# Automatically generated, 2025.
+# Štefan Uram <thewaiter@bodhilinux.com>, 2025.
+#
+
+msgid ""
+msgstr ""
+"Project-Id-Version: entice\n"
+"Report-Msgid-Bugs-To: https://git.enlightenment.org/vtorri/entice/issues\n"
+"POT-Creation-Date: 2025-03-26 18:00+0100\n"
+"PO-Revision-Date: 2025-03-26 18:00+0100\n"
+"Last-Translator: Štefan Uram \n"
+"Language-Team: Bodhi\n"
+"Language: sk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+#: src/bin/entice_main.c:152
+msgid "Simple image viewer written with Enlightenment Foundation Libraries."
+msgstr "Jednoduchý prehliadač obrázkov založený na EFL"
+
+#: src/bin/entice_main.c:156
+msgid "Go into the fullscreen mode from start."
+msgstr "Prepni do celoobrazovkového režimu po spustení"
+
+#: src/bin/entice_main.c:187
+msgid "show program version."
+msgstr "Zobraziť verziu programu"
+
+#: src/bin/entice_main.c:190
+msgid "show copyright."
+msgstr "Zobraziť autorské práva"
+
+#: src/bin/entice_main.c:193
+msgid "show license."
+msgstr "Zobraziť licenciu"
+
+#: src/bin/entice_main.c:196
+msgid "show this message."
+msgstr "Zobraziť túto správu"
+
+#: src/bin/entice_main.c:358
+msgid "could not create log domain '"
+msgstr "Nie je možné vytvorenie domény logov"
+
+#: src/bin/entice_main.c:364
+msgid "Efreet support needed."
+msgstr "Potrebná podpora Efreet"
+
+#: src/bin/entice_main.c:371
+msgid "Cache directory can not be found."
+msgstr "Adresár medzipamäte nenájdený"
+
+#: src/bin/entice_main.c:378
+msgid "Could not parse command line options."
+msgstr "Nie je možný rozbor príkazu riadku "
+
+#: src/bin/entice_main.c:425
+msgid "could not create main window."
+msgstr "Nie je možné vytvorenie hlavného okna"
+
+#: src/bin/entice_win.c:224
+msgid "could not allocate memory for Entice struct"
+msgstr "Nie je možná alokácia pamäte pre Entice štruktúru"
+
+#: src/bin/entice_win.c:231
+msgid "could not load \"config\" configuration."
+msgstr "Nie je možné nahratie \"config\" konfigurácie"
+
+#: src/bin/entice_win.c:242
+msgid "could not create elm window."
+msgstr "Nie je možné vytvorenie elm okna"
+
+#: src/bin/entice_win.c:292
+msgid "could not apply the theme."
+msgstr "Nie je možná aplikácia témy"
